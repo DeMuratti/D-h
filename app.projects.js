@@ -37,8 +37,10 @@ function renderStyleGrid(){
 }
 
 function updatePlannerVisibility(){
-  // Show the planner build section only when there are pool tasks
-  $('plannerWrap').style.display=poolTasks.length>=2?'':'none';
+  // Show the planner build section as soon as there's a pool task to
+  // schedule — buildSchedule() itself only requires one named task, so the
+  // UI shouldn't demand more than that before offering the control.
+  $('plannerWrap').style.display=poolTasks.length>=1?'':'none';
 }
 
 function addPoolTask(name='',intensity=3,priority=3){

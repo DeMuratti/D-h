@@ -310,6 +310,7 @@ function acceptAIPlan(enc){
   window._pendingPlan=plan;
   $('projStep1').style.display='none';$('projStep2').style.display='flex';
   renderStyleGrid();renderEmojiRow();renderProjColorPicker();renderAllPoolTasks();
+  updatePlannerVisibility();
 }
 
 function backToChat(){$('projStep2').style.display='none';$('projStep1').style.display='flex';}
@@ -320,6 +321,7 @@ function switchToManual(){
   $('aiSummaryCard').innerHTML='';
   $('projStep1').style.display='none';$('projStep2').style.display='flex';
   renderStyleGrid();renderEmojiRow();renderProjColorPicker();renderAllPoolTasks();
+  updatePlannerVisibility();
 }
 
 $('aiChatInput').addEventListener('input',function(){this.style.height='auto';this.style.height=Math.min(this.scrollHeight,120)+'px';});
@@ -345,6 +347,7 @@ function openProjectPanel(id=null){
     if(proj.successRate!=null){const rateEl=document.createElement('div');rateEl.innerHTML=renderSuccessRateCard(proj);$('aiSummaryCard').insertAdjacentElement('afterend',rateEl.firstElementChild);}
     $('projStep1').style.display='none';$('projStep2').style.display='flex';
     renderStyleGrid();renderEmojiRow();renderProjColorPicker();renderAllPoolTasks();
+    updatePlannerVisibility();
   } else {
     $('projStep1').style.display='flex';$('projStep2').style.display='none';
     $('offlineWarning').style.display=navigator.onLine?'none':'flex';
