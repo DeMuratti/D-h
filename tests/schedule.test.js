@@ -221,4 +221,96 @@ module.exports = function registerScheduleTests(t, eq, ok, section) {
     });
     eq(schedule[0].taskId, 'walk');
   });
+
+  /* ── preferences: waking hours, protected evening, max sessions/day,
+   *    low-readiness intensity cap, preferred days ─────────────────── */
+  section('do-schedule.js — preferences (prefs)');
+
+  t('a session window entirely inside the protected evening rest window caps the schedule to nothing', () => {
+    const tasks = [{ id: 't1', name: 'Task', intensity: 2, priority: 3 }];
+    const schedule = DoSchedule.plan([], tasks, null, {
+      startDate: '2026-07-06', activeDays: [1, 2, 3, 4, 5], weeks: 1, sessionsPerWeek: 5,
+      sessionStart: '22:00', sessionEnd: '23:00', // inside the 21:00-07:00 rest window
+      eveningRestStart: '21:00', eveningRestEnd: '07:00',
+    });
+    eq(schedule, []);
+  });
+
+  t('a session window clear of the protected evening rest window schedules normally', () => {
+    const tasks = [{ id: 't1', name: 'Task', intensity: 2, priority: 3 }];
+    const schedule = DoSchedule.plan([], tasks, null, {
+      startDate: '2026-07-06', activeDays: [1, 2, 3, 4, 5], weeks: 1, sessionsPerWeek: 5,
+      sessionStart: '18:00', sessionEnd: '19:00',
+      eveningRestStart: '21:00', eveningRestEnd: '07:00',
+    });
+    eq(schedule.length, 5);
+  });
+
+  t('a session window outside waking hours caps the schedule to nothing', () => {
+    const tasks = [{ id: 't1', name: 'Task', intensity: 2, priority: 3 }];
+    const schedule = DoSchedule.plan([], tasks, null, {
+      startDate: '2026-07-06', activeDays: [1], weeks: 1, sessionsPerWeek: 1,
+      sessionStart: '06:00', sessionEnd: '06:30', // before waking hours start
+      wakingHoursStart: '07:00', wakingHoursEnd: '22:00',
+    });
+    eq(schedule, []);
+  });
+
+  t('a day already at maxSessionsPerDay is skipped even with no time-of-day overlap', () => {
+    const tasks = [{ id: 't1', name: 'Task', intensity: 2, priority: 3 }];
+    // Two non-overlapping busy blocks already on the 7th — a full day by prefs.
+    const blocks = [
+      { date: '2026-07-07', timeStart: '09:00', timeEnd: '10:00' },
+      { date: '2026-07-07', timeStart: '12:00', timeEnd: '13:00' },
+    ];
+    const schedule = DoSchedule.plan(blocks, tasks, null, {
+      startDate: '2026-07-06', activeDays: [1, 2, 3, 4, 5], weeks: 1, sessionsPerWeek: 5,
+      sessionStart: '18:00', sessionEnd: '19:00', // no overlap with either existing block
+      maxSessionsPerDay: 2,
+    });
+    const dates = schedule.map((s) => s.date);
+    ok(!dates.includes('2026-07-07'), 'busy day at capacity must be skipped');
+    eq(dates, ['2026-07-06', '2026-07-08', '2026-07-09', '2026-07-10']);
+  });
+
+  t('the same busy day is available when maxSessionsPerDay is not reached', () => {
+    const tasks = [{ id: 't1', name: 'Task', intensity: 2, priority: 3 }];
+    const blocks = [{ date: '2026-07-07', timeStart: '09:00', timeEnd: '10:00' }];
+    const schedule = DoSchedule.plan(blocks, tasks, null, {
+      startDate: '2026-07-06', activeDays: [1, 2], weeks: 1, sessionsPerWeek: 2,
+      sessionStart: '18:00', sessionEnd: '19:00',
+      maxSessionsPerDay: 2,
+    });
+    eq(schedule.map((s) => s.date), ['2026-07-06', '2026-07-07']);
+  });
+
+  t('lowReadinessMaxIntensity caps which tasks are eligible on a low-readiness day', () => {
+    const tasks = [
+      { id: 'max', name: 'Max effort', intensity: 5, priority: 3 },
+      { id: 'mod', name: 'Moderate', intensity: 3, priority: 3 },
+      { id: 'easy', name: 'Easy', intensity: 1, priority: 3 },
+    ];
+    const schedule = DoSchedule.plan([], tasks, { date: '2026-07-06', score: 20 }, {
+      startDate: '2026-07-06', activeDays: [1], weeks: 1, sessionsPerWeek: 1,
+      readinessThreshold: 55, lowReadinessMaxIntensity: 1,
+    });
+    eq(schedule[0].taskId, 'easy');
+  });
+
+  t('preferredDays narrows activeDays instead of widening it', () => {
+    const tasks = [{ id: 't1', name: 'Task', intensity: 2, priority: 3 }];
+    const schedule = DoSchedule.plan([], tasks, null, {
+      startDate: '2026-07-06', activeDays: [1, 2, 3], weeks: 1, sessionsPerWeek: 3,
+      preferredDays: [2, 6], // Tue is in both; Sat isn't in activeDays so it can't appear
+    });
+    eq(schedule.map((s) => s.date), ['2026-07-07']); // just Tuesday
+  });
+
+  t('an empty preferredDays list leaves activeDays untouched', () => {
+    const tasks = [{ id: 't1', name: 'Task', intensity: 2, priority: 3 }];
+    const schedule = DoSchedule.plan([], tasks, null, {
+      startDate: '2026-07-06', activeDays: [1, 2], weeks: 1, sessionsPerWeek: 2, preferredDays: [],
+    });
+    eq(schedule.map((s) => s.date), ['2026-07-06', '2026-07-07']);
+  });
 };

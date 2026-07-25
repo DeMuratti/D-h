@@ -11,6 +11,7 @@ const AI_PROXY_URL = 'https://do-app-proxy.timo-deliere.workers.dev';
 // ── STATE ───────────────────────────────────────────────────────
 let categories=[{id:'work',name:'Work',color:'#5A7EB5'},{id:'personal',name:'Personal',color:'#4A8A6C'},{id:'health',name:'Health',color:'#C4754A'}];
 let projects=[],tasks=[],calEvents=[];
+let userPrefs=null; // scheduling preferences — see do-store.js DEFAULT_PREFS; loaded in load()
 let filterCat='all';
 let calYear,calMonth,selectedDate=null;
 let calOpen=false;

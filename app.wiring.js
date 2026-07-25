@@ -3,8 +3,8 @@
 // ── OVERLAY ──────────────────────────────────────────────────────
 function openOverlay(){$('overlay').classList.add('open');}
 function closeOverlay(){$('overlay').classList.remove('open');}
-$('overlay').onclick=()=>{closeTaskPanel();closeProjectPanel();closeCalPanel();closeFab();};
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeTaskPanel();closeProjectPanel();closeCalPanel();closeFab();}});
+$('overlay').onclick=()=>{closeTaskPanel();closeProjectPanel();closeCalPanel();closeSettingsPanel();closeFab();};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeTaskPanel();closeProjectPanel();closeCalPanel();closeSettingsPanel();closeFab();}});
 
 // ── PANEL RENDERERS ──────────────────────────────────────────────
 // Categories keep a bespoke renderer because each option also carries its own

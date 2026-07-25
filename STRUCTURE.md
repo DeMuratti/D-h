@@ -17,7 +17,8 @@ file shares one global scope. **Load order matters** — it's fixed in
 | `app.helpers.js` | Utilities, `save`/`load`, FAB + calendar-dropdown toggles. |
 | `app.render.js` | **View layer** — every `render*` fn, `buildCard`, and `renderAll`. |
 | `app.panels.js` | Calendar-entry panel + task panel. |
-| `app.projects.js` | Project panel, planner UI + preview/commit. Calls `DoSchedule.plan()` for the actual schedule algorithm. |
+| `app.settings.js` | Settings panel — view/edit `userPrefs` (waking hours, protected evening rest, max sessions/day, low-readiness intensity cap, preferred training days), persisted via `do-store.js`. |
+| `app.projects.js` | Project panel, planner UI + preview/commit. Calls `DoSchedule.plan()` for the actual schedule algorithm, merging in `userPrefs` as part of the `prefs` argument. |
 | `app.ai.js` | AI planner chat + plan parsing. |
 | `app.wiring.js` | Overlay, panel-specific renderers, recurring schedule, month nav. |
 | `app.fitbit.js` | Fitbit OAuth, data fetch, readiness scoring. |
