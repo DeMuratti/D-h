@@ -20,10 +20,10 @@ const fmtTime=t=>DoTime.fmtTime(t);
 // line: DoStore.use(new ApiAdapter(...)).
 // save() re-reads the globals each call, so the few places that reassign
 // (e.g. tasks = tasks.filter(...)) keep working.
-function save(){return DoStore.saveAll({tasks,categories,projects,calEvents});}
+function save(){return DoStore.saveAll({tasks,categories,projects,calEvents,prefs:userPrefs});}
 function load(){
   const s=DoStore.load();
-  tasks=s.tasks;categories=s.categories;projects=s.projects;calEvents=s.calEvents;
+  tasks=s.tasks;categories=s.categories;projects=s.projects;calEvents=s.calEvents;userPrefs=s.prefs;
 }
 
 // ── BACKUP ───────────────────────────────────────────────────────────────
@@ -31,7 +31,7 @@ function load(){
 // give the user a file they own.
 function exportData(){
   try{
-    const json=DoStore.exportJSON({tasks,categories,projects,calEvents});
+    const json=DoStore.exportJSON({tasks,categories,projects,calEvents,prefs:userPrefs});
     const url=URL.createObjectURL(new Blob([json],{type:'application/json'}));
     const a=document.createElement('a');
     a.href=url;a.download=`do-backup-${today()}.json`;
@@ -51,7 +51,7 @@ function handleImportFile(ev){
     const msg=`Restore ${state.tasks.length} task(s), ${state.projects.length} project(s) and `
              +`${state.calEvents.length} calendar entr(ies)?\n\nThis replaces everything currently in the app.`;
     if(!confirm(msg))return;
-    Store.update(()=>{tasks=state.tasks;categories=state.categories;projects=state.projects;calEvents=state.calEvents;});
+    Store.update(()=>{tasks=state.tasks;categories=state.categories;projects=state.projects;calEvents=state.calEvents;userPrefs=state.prefs;});
   };
   reader.onerror=()=>alert('Could not read that file.');
   reader.readAsText(file);
@@ -73,6 +73,7 @@ function fabOpenProjectPanel(){closeFab();openProjectPanel();}
 function fabOpenCalPanel(){closeFab();openCalPanel(null,selectedDate||today());}
 function fabBackup(){closeFab();exportData();}
 function fabRestore(){closeFab();$('importFile').click();}
+function fabOpenSettingsPanel(){closeFab();openSettingsPanel();}
 // ── CALENDAR DROPDOWN ───────────────────────────────────────────
 function toggleCalDropdown(){
   calOpen=!calOpen;

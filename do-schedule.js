@@ -44,6 +44,30 @@
  *                                           session would occupy. Omit to
  *                                           treat any block on a date as
  *                                           occupying that whole date.
+ *
+ *                 --- user preferences (see do-store.js DEFAULT_PREFS) ---
+ *                 wakingHoursStart/End,     "HH:MM" — sessionStart/sessionEnd
+ *                                           (when given) must fall entirely
+ *                                           inside this range, or plan()
+ *                                           returns [] (the requested time
+ *                                           of day isn't liveable).
+ *                 eveningRestStart/End,     "HH:MM" — protected wind-down
+ *                                           window, may wrap midnight (e.g.
+ *                                           21:00-07:00). sessionStart/End
+ *                                           must not overlap it, or plan()
+ *                                           returns [].
+ *                 maxSessionsPerDay,        default Infinity. A date already
+ *                                           holding this many `blocks`
+ *                                           entries is skipped as a slot,
+ *                                           regardless of time-of-day overlap.
+ *                 lowReadinessMaxIntensity, default 3. On a low-readiness
+ *                                           date, tasks with intensity above
+ *                                           this are excluded (replaces a
+ *                                           hardcoded >=4 cutoff).
+ *                 preferredDays,            weekday numbers (JS getDay()
+ *                                           convention) — intersected with
+ *                                           activeDays when non-empty, so it
+ *                                           can only narrow, never widen it.
  *               }
  *
  *  OUTPUT
@@ -74,6 +98,14 @@
     urgencyWindowDays: 7,
     sessionStart: null,
     sessionEnd: null,
+    // user preferences — see do-store.js DEFAULT_PREFS for the persisted shape
+    wakingHoursStart: null,
+    wakingHoursEnd: null,
+    eveningRestStart: null,
+    eveningRestEnd: null,
+    maxSessionsPerDay: Infinity,
+    lowReadinessMaxIntensity: 3,
+    preferredDays: [],
   };
 
   function normalizeActiveDays(activeDays) {
@@ -110,6 +142,32 @@
     return byDate;
   }
 
+  // Is the session's own time window (if any) actually liveable — inside
+  // waking hours and clear of the protected evening rest window? With no
+  // explicit sessionStart/sessionEnd there's no time-of-day to check, so
+  // nothing to reject. Rest window overlap handles wrapping past midnight
+  // (e.g. 21:00-07:00) as two segments, [restStart,24:00) + [0,restEnd).
+  function windowAllowed(sessionStart, sessionEnd, wakingStart, wakingEnd, restStart, restEnd) {
+    if (!DoTime.isTime(sessionStart) || !DoTime.isTime(sessionEnd)) return true;
+    const s = DoTime.toMinutes(sessionStart);
+    const e = DoTime.toMinutes(sessionEnd);
+
+    if (DoTime.isTime(wakingStart) && DoTime.isTime(wakingEnd)) {
+      const ws = DoTime.toMinutes(wakingStart);
+      const we = DoTime.toMinutes(wakingEnd);
+      if (s < ws || e > we) return false;
+    }
+
+    if (DoTime.isTime(restStart) && DoTime.isTime(restEnd)) {
+      const rs = DoTime.toMinutes(restStart);
+      const re = DoTime.toMinutes(restEnd);
+      const overlapsRest = rs < re ? (s < re && rs < e) : (s < re || e > rs);
+      if (overlapsRest) return false;
+    }
+
+    return true;
+  }
+
   function isSlotBlocked(date, blocksByDate, sessionStart, sessionEnd) {
     const dayBlocks = blocksByDate[date];
     if (!dayBlocks || !dayBlocks.length) return false;
@@ -144,14 +202,25 @@
   function plan(blocks, tasks, readiness, prefs) {
     const P = Object.assign({}, DEFAULTS, prefs || {});
     const validTasks = (tasks || []).filter((t) => t && t.id != null && String(t.name || '').trim());
-    const activeDays = normalizeActiveDays(P.activeDays);
+    let activeDays = normalizeActiveDays(P.activeDays);
+    const preferredDays = normalizeActiveDays(P.preferredDays);
+    if (preferredDays.length) {
+      const preferredSet = new Set(preferredDays);
+      activeDays = activeDays.filter((d) => preferredSet.has(d));
+    }
     const deadline = DoTime.isDayKey(P.deadline) ? P.deadline : null;
 
     if (!validTasks.length || !activeDays.length || !DoTime.isDayKey(P.startDate)) return [];
+    if (!windowAllowed(P.sessionStart, P.sessionEnd, P.wakingHoursStart, P.wakingHoursEnd, P.eveningRestStart, P.eveningRestEnd)) return [];
 
     const slots = collectSlots(P.startDate, deadline, activeDays, P.weeks);
     const blocksByDate = indexBlocks(blocks);
-    const openSlots = slots.filter((d) => !isSlotBlocked(d, blocksByDate, P.sessionStart, P.sessionEnd));
+    const maxPerDay = P.maxSessionsPerDay;
+    const openSlots = slots.filter((d) => {
+      if (isSlotBlocked(d, blocksByDate, P.sessionStart, P.sessionEnd)) return false;
+      if (Number.isFinite(maxPerDay) && (blocksByDate[d] || []).length >= maxPerDay) return false; // day already at capacity
+      return true;
+    });
     const maxSlots = P.sessionsPerWeek * P.weeks;
     const chosenSlots = openSlots.slice(0, maxSlots);
 
@@ -168,7 +237,7 @@
       const lowReadiness = readiness && readiness.date === date
         && typeof readiness.score === 'number' && readiness.score < P.readinessThreshold;
       if (lowReadiness) {
-        candidates = filterWithFallback(candidates, validTasks, (t) => t.intensity < 4);
+        candidates = filterWithFallback(candidates, validTasks, (t) => t.intensity <= P.lowReadinessMaxIntensity);
       }
 
       if (lastHighIntensityDate && P.restGap > 0

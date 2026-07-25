@@ -28,13 +28,14 @@
 
   /* ---- schema ---------------------------------------------------------- */
 
-  const SCHEMA_VERSION = 2;
+  const SCHEMA_VERSION = 3;
 
   const KEYS = {
     tasks: 'do5_tasks',
     categories: 'do5_cats',
     projects: 'do5_projs',
     calEvents: 'do5_cal',
+    prefs: 'do5_prefs',
     version: 'do_schema_v',
   };
 
@@ -46,9 +47,25 @@
     { id: 'health', name: 'Health', color: '#C4754A' },
   ];
 
+  // User scheduling preferences — fed straight into DoSchedule.plan(prefs) as
+  // part of its `prefs` argument (see do-schedule.js). Keep field names and
+  // defaults in sync with do-schedule.js's own DEFAULTS: this file owns what
+  // gets persisted, do-schedule.js owns what plan() falls back to when a
+  // caller (e.g. a test) doesn't go through DoStore at all.
+  const DEFAULT_PREFS = {
+    wakingHoursStart: '07:00',
+    wakingHoursEnd: '22:00',
+    eveningRestStart: '21:00',   // protected wind-down window, may wrap midnight
+    eveningRestEnd: '07:00',
+    maxSessionsPerDay: 2,
+    lowReadinessMaxIntensity: 3, // cap task intensity (1-5) on low-readiness days
+    preferredDays: [],           // JS Date#getDay() numbers (0=Sun…6=Sat); [] = no restriction
+  };
+
   const defaults = () => ({
     tasks: [], categories: DEFAULT_CATEGORIES.map((c) => ({ ...c })),
     projects: [], calEvents: [],
+    prefs: { ...DEFAULT_PREFS, preferredDays: [...DEFAULT_PREFS.preferredDays] },
   });
 
   /* ---- adapters -------------------------------------------------------- */
@@ -113,17 +130,33 @@
       }
     },
 
-    // Returns { tasks, categories, projects, calEvents }. Never throws.
+    _readObject(key) {
+      try {
+        const raw = this._a().get(key);
+        if (!raw) return null;
+        const val = JSON.parse(raw);
+        return val && typeof val === 'object' && !Array.isArray(val) ? val : null;
+      } catch (e) {
+        console.warn('DoStore: unreadable data for', key, e);
+        return null;
+      }
+    },
+
+    // Returns { tasks, categories, projects, calEvents, prefs }. Never throws.
     load() {
       const state = defaults();
       const tasks = this._readArray(KEYS.tasks);
       const cats = this._readArray(KEYS.categories);
       const projs = this._readArray(KEYS.projects);
       const cal = this._readArray(KEYS.calEvents);
+      const prefs = this._readObject(KEYS.prefs);
       if (tasks) state.tasks = tasks;
       if (cats && cats.length) state.categories = cats;
       if (projs) state.projects = projs;
       if (cal) state.calEvents = cal;
+      // Merge over defaults so a prefs field added in a later release still
+      // gets a sane value for someone who saved prefs before it existed.
+      if (prefs) state.prefs = Object.assign({}, DEFAULT_PREFS, prefs);
 
       let stored = parseInt(this._a().get(KEYS.version) || '1', 10);
       if (!Number.isFinite(stored)) stored = 1;
@@ -135,6 +168,7 @@
     _migrate(state, from) {
       let v = from;
       // if (v === 1) { state.tasks.forEach(t => { if (t.reps == null) t.reps = []; }); v = 2; }
+      if (v === 2) { state.prefs = Object.assign({}, DEFAULT_PREFS, state.prefs); v = 3; }
       while (v < SCHEMA_VERSION) v++;
       this.saveAll(state); // stamps the new version
       return state;
@@ -148,6 +182,7 @@
         a.set(KEYS.categories, JSON.stringify(state.categories || []));
         a.set(KEYS.projects, JSON.stringify(state.projects || []));
         a.set(KEYS.calEvents, JSON.stringify(state.calEvents || []));
+        a.set(KEYS.prefs, JSON.stringify(state.prefs || DEFAULT_PREFS));
         a.set(KEYS.version, String(SCHEMA_VERSION));
         this.lastError = null;
         return true;
@@ -170,7 +205,10 @@
         app: 'do',
         schema: SCHEMA_VERSION,
         exportedAt: new Date().toISOString(),
-        data: { tasks: s.tasks, categories: s.categories, projects: s.projects, calEvents: s.calEvents },
+        data: {
+          tasks: s.tasks, categories: s.categories, projects: s.projects, calEvents: s.calEvents,
+          prefs: s.prefs || DEFAULT_PREFS,
+        },
       }, null, 2);
     },
 
@@ -183,6 +221,10 @@
       let found = 0;
       for (const slice of SLICES) {
         if (Array.isArray(data[slice])) { state[slice] = data[slice]; found++; }
+      }
+      if (data.prefs && typeof data.prefs === 'object' && !Array.isArray(data.prefs)) {
+        state.prefs = Object.assign({}, DEFAULT_PREFS, data.prefs);
+        found++;
       }
       if (!found) throw new Error('No Dō data found in that file.');
       if (!state.categories.length) state.categories = defaults().categories;
@@ -203,11 +245,13 @@
     },
   };
 
+  DoStore.DEFAULT_PREFS = DEFAULT_PREFS;
+
   global.DoStore = DoStore;
   global.DoStoreAdapters = { LocalStorageAdapter, MemoryAdapter };
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { DoStore, LocalStorageAdapter, MemoryAdapter, SCHEMA_VERSION, KEYS };
+    module.exports = { DoStore, LocalStorageAdapter, MemoryAdapter, SCHEMA_VERSION, KEYS, DEFAULT_PREFS };
   }
 
 })(typeof globalThis !== 'undefined' ? globalThis : this);

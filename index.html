@@ -152,6 +152,9 @@
     <button class="fab-menu-item" onclick="fabRestore()">
       <span class="fmi-icon" style="background:var(--surface2);color:var(--text-muted)">📂</span>Restore backup
     </button>
+    <button class="fab-menu-item" onclick="fabOpenSettingsPanel()">
+      <span class="fmi-icon" style="background:var(--surface2);color:var(--text-muted)">⚙️</span>Settings
+    </button>
   </div>
   <button class="fab" id="fabBtn" onclick="toggleFab()">+</button>
   <input type="file" id="importFile" accept="application/json,.json" style="display:none" onchange="handleImportFile(event)">
@@ -491,6 +494,78 @@
   </div>
 </div>
 
+<!-- SETTINGS PANEL -->
+<div class="panel" id="settingsPanel">
+  <div class="panel-header">
+    <span class="panel-title">Settings</span>
+    <button class="panel-close" onclick="closeSettingsPanel()">✕</button>
+  </div>
+  <div class="panel-body">
+    <div class="field-group">
+      <label class="field-label">Waking hours</label>
+      <div class="field-row">
+        <div class="field-group">
+          <input class="field-input" id="prefWakingStart" type="time">
+        </div>
+        <div class="field-group">
+          <input class="field-input" id="prefWakingEnd" type="time">
+        </div>
+      </div>
+      <div style="font-size:11px;color:var(--text-muted);font-weight:300;margin-top:2px">The planner will only place sessions inside this window.</div>
+    </div>
+    <div class="field-group">
+      <label class="field-label">Protected evening rest</label>
+      <div class="field-row">
+        <div class="field-group">
+          <input class="field-input" id="prefRestStart" type="time">
+        </div>
+        <div class="field-group">
+          <input class="field-input" id="prefRestEnd" type="time">
+        </div>
+      </div>
+      <div style="font-size:11px;color:var(--text-muted);font-weight:300;margin-top:2px">No sessions will be scheduled inside this wind-down window (can wrap past midnight).</div>
+    </div>
+    <div class="field-group">
+      <label class="field-label">Max sessions per day</label>
+      <div class="planner-box">
+        <div class="planner-row">
+          <span class="planner-row-label">Sessions</span>
+          <div class="planner-ctrl">
+            <button class="rep-btn" id="prefMaxSessionsMinus">−</button>
+            <span class="rep-num" id="prefMaxSessionsNum">2</span>
+            <button class="rep-btn" id="prefMaxSessionsPlus">+</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="field-group">
+      <label class="field-label">Reduced load on low-readiness days</label>
+      <div class="pool-rating-group">
+        <div class="pool-rating-label">Max intensity allowed <span class="pool-rating-val" id="prefReadinessVal">Moderate</span></div>
+        <div class="pool-rating-track" id="prefReadinessTrack"></div>
+      </div>
+      <div style="font-size:11px;color:var(--text-muted);font-weight:300;margin-top:2px">On a day your readiness reading is low, only tasks at or below this intensity are eligible.</div>
+    </div>
+    <div class="field-group">
+      <label class="field-label">Preferred training days</label>
+      <div class="recur-days" id="prefDaysRow">
+        <button class="recur-day-btn" data-pref-day="1">Mon</button>
+        <button class="recur-day-btn" data-pref-day="2">Tue</button>
+        <button class="recur-day-btn" data-pref-day="3">Wed</button>
+        <button class="recur-day-btn" data-pref-day="4">Thu</button>
+        <button class="recur-day-btn" data-pref-day="5">Fri</button>
+        <button class="recur-day-btn" data-pref-day="6">Sat</button>
+        <button class="recur-day-btn" data-pref-day="0">Sun</button>
+      </div>
+      <div style="font-size:11px;color:var(--text-muted);font-weight:300;margin-top:2px">Leave all off to allow any day a project's planner selects.</div>
+    </div>
+  </div>
+  <div class="panel-footer">
+    <button class="btn btn-ghost" onclick="closeSettingsPanel()">Cancel</button>
+    <button class="btn btn-primary" onclick="saveSettingsPanel()">Save Settings</button>
+  </div>
+</div>
+
 <script src="do-time.js"></script>
 <script src="do-schedule.js"></script>
 <script src="do-store.js"></script>
@@ -499,6 +574,7 @@
 <script src="app.helpers.js"></script>
 <script src="app.render.js"></script>
 <script src="app.panels.js"></script>
+<script src="app.settings.js"></script>
 <script src="app.projects.js"></script>
 <script src="app.ai.js"></script>
 <script src="app.wiring.js"></script>

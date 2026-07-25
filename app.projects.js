@@ -167,6 +167,7 @@ function buildSchedule(){
     validTasks,
     (readinessScore!=null)?{date:today(),score:readinessScore}:null,
     {
+      ...userPrefs, // waking hours, protected evening, max sessions/day, readiness cap, preferred days
       startDate:today(),
       deadline:deadlineStr||null,
       activeDays:plannerActiveDays,
