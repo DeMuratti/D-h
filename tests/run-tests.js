@@ -309,6 +309,44 @@ t('adding a category persists it', () => {
   eq(out.stored, 4, 'new category not persisted');
 });
 
+/* ── manual project → schedule ───────────────────────────────────── */
+section('manual project → schedule');
+
+t('planner section is hidden until the manual pool has a task', () => {
+  const { out } = run(`
+    fabOpenProjectPanel();
+    switchToManual();
+    __out.hiddenWithEmptyPool = getComputedStyle($('plannerWrap')).display;
+    addPoolTask('Go to the gym', 3, 3);
+    __out.visibleWithOneTask = getComputedStyle($('plannerWrap')).display;
+  `);
+  eq(out.hiddenWithEmptyPool, 'none', 'planner should be hidden with an empty pool');
+  ok(out.visibleWithOneTask !== 'none', 'planner should show once the pool has one task');
+});
+
+t('buildSchedule + commitSchedule turns a single manual pool task into scheduled to-dos', () => {
+  const { out } = run(`
+    fabOpenProjectPanel();
+    switchToManual();
+    $('projName').value = 'Solo Manual Project';
+    addPoolTask('Go to the gym', 3, 3);
+    buildSchedule();
+    __out.builtLen = builtSchedule.length;
+    __out.schedModalOpen = $('schedModal').style.display;
+    commitSchedule();
+    __out.createdTasks = tasks.filter(t => t.fromPlanner);
+    __out.projectCount = projects.length;
+    __out.panelClosed = !$('projectPanel').classList.contains('open');
+  `);
+  ok(out.builtLen > 0, 'DoSchedule.plan produced no sessions');
+  eq(out.schedModalOpen, 'flex', 'schedule preview modal did not open');
+  eq(out.createdTasks.length, out.builtLen, 'commitSchedule did not create one task per session');
+  ok(out.createdTasks.every(t => t.name === 'Go to the gym'), 'scheduled tasks should carry the pool task name');
+  ok(out.createdTasks.every(t => t.projectId === out.createdTasks[0].projectId), 'scheduled tasks should share one project');
+  eq(out.projectCount, 1, 'manual save should create exactly one project');
+  ok(out.panelClosed, 'project panel should close after commit');
+});
+
 /* ── summary ─────────────────────────────────────────────────────── */
 console.log('\n' + '─'.repeat(52));
 console.log(`${passed} passed, ${failed} failed`);
