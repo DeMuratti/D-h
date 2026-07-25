@@ -90,8 +90,24 @@
     </div>
   </div>
 
-  <!-- MAIN LAYOUT -->
-  <div class="main-layout">
+  <!-- VIEW SWITCHER -->
+  <div class="view-tabs" id="viewTabs">
+    <button class="view-tab active" data-view="today" onclick="switchView('today')">Today</button>
+    <button class="view-tab" data-view="planner" onclick="switchView('planner')">Planner</button>
+  </div>
+
+  <!-- TODAY VIEW — merged timeline: fixed commitments, project sessions, free space, rest -->
+  <div class="today-view" id="todayView">
+    <div class="today-view-header">
+      <div class="day-panel-date" id="todayViewDate">Today</div>
+      <div class="day-panel-sub" id="todayViewSub"></div>
+    </div>
+    <div class="today-untimed" id="todayUntimed"></div>
+    <div class="today-timeline" id="todayTimeline"></div>
+  </div>
+
+  <!-- PLANNER VIEW — calendar day picker + full task lists -->
+  <div class="main-layout" id="plannerView" style="display:none">
 
     <!-- Schedule & events — full width, pinned under projects -->
     <div class="day-panel" id="dayPanelWrap">
@@ -573,6 +589,7 @@
 <script src="app.config.js"></script>
 <script src="app.helpers.js"></script>
 <script src="app.render.js"></script>
+<script src="app.today.js"></script>
 <script src="app.panels.js"></script>
 <script src="app.settings.js"></script>
 <script src="app.projects.js"></script>

@@ -313,4 +313,61 @@ module.exports = function registerScheduleTests(t, eq, ok, section) {
     });
     eq(schedule.map((s) => s.date), ['2026-07-06', '2026-07-07']);
   });
+
+  /* ── mergeDay ──────────────────────────────────────────────────── */
+  section('do-schedule.js — mergeDay');
+
+  const DAY_PREFS = { wakingHoursStart: '07:00', wakingHoursEnd: '22:00', eveningRestStart: '21:00', eveningRestEnd: '07:00' };
+
+  t('covers the full day with no gaps or overlaps', () => {
+    const { segments } = DoSchedule.mergeDay('2026-07-06', [
+      { kind: 'commitment', title: 'Standup', start: '09:00', end: '09:30' },
+      { kind: 'session', title: 'Gym', start: '18:00', end: '19:00' },
+    ], DAY_PREFS);
+    eq(segments[0].start, '00:00');
+    eq(segments[segments.length - 1].end, '00:00'); // wraps to midnight
+    for (let i = 1; i < segments.length; i++) eq(segments[i - 1].end, segments[i].start);
+  });
+
+  t('classifies commitments, sessions, free and rest correctly, in time order', () => {
+    const { segments } = DoSchedule.mergeDay('2026-07-06', [
+      { kind: 'commitment', title: 'Standup', start: '09:00', end: '09:30' },
+      { kind: 'session', title: 'Gym', start: '18:00', end: '19:00' },
+    ], DAY_PREFS);
+    const kinds = segments.map((s) => s.kind);
+    eq(kinds, ['rest', 'free', 'commitment', 'free', 'session', 'free', 'rest']);
+    eq(segments[2].title, 'Standup');
+    eq(segments[4].title, 'Gym');
+  });
+
+  t('evening rest window wrapping past midnight is still classified as rest', () => {
+    const { segments } = DoSchedule.mergeDay('2026-07-06', [], DAY_PREFS);
+    // 21:00 the evening before through 07:00 waking start should all read 'rest'
+    const eveningRest = segments.find((s) => s.start === '21:00');
+    eq(eveningRest.kind, 'rest');
+    eq(eveningRest.end, '00:00');
+  });
+
+  t('an item with no time goes to untimed, not into the segments', () => {
+    const { segments, untimed } = DoSchedule.mergeDay('2026-07-06', [
+      { kind: 'session', title: 'Read', start: null, end: null },
+    ], DAY_PREFS);
+    eq(untimed.length, 1);
+    eq(untimed[0].title, 'Read');
+    ok(!segments.some((s) => s.kind === 'session'), 'untimed item leaked into the timeline');
+  });
+
+  t('with no prefs, the whole day outside items is free (no rest window)', () => {
+    const { segments } = DoSchedule.mergeDay('2026-07-06', [
+      { kind: 'commitment', title: 'X', start: '10:00', end: '11:00' },
+    ], {});
+    eq(segments.map((s) => s.kind), ['free', 'commitment', 'free']);
+  });
+
+  t('mergeDay is pure — same input produces identical output', () => {
+    const items = [{ kind: 'commitment', title: 'X', start: '10:00', end: '11:00' }];
+    const a = DoSchedule.mergeDay('2026-07-06', items, DAY_PREFS);
+    const b = DoSchedule.mergeDay('2026-07-06', items, DAY_PREFS);
+    eq(a, b);
+  });
 };

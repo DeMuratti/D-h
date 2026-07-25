@@ -216,5 +216,6 @@ function renderAll(){
   renderCalendar();
   renderMainTasks();
   if(selectedDate)renderDayPanel(selectedDate);
+  renderTodayTimeline();
 }
 

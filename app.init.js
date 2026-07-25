@@ -16,5 +16,6 @@ Store.subscribe(renderAll);
 
 load();updateDate();initCal();
 selectedDate=today();
+switchView(currentView); // Today is the default view on open
 fitbitRestoreSession();
 renderAll();
