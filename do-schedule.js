@@ -270,7 +270,96 @@
     return schedule;
   }
 
-  const DoSchedule = { plan };
+  /* ==========================================================================
+   *  mergeDay(date, items, prefs) -> { date, segments, untimed }
+   *  ----------------------------------------------------------------------------
+   *  Turns one day's worth of fixed commitments and project sessions into a
+   *  single time-ordered timeline, with the gaps between them filled in as
+   *  'free' or 'rest'. This is the "Today" screen's data source — it reads the
+   *  scheduled sessions plan()/commitSchedule already produced, it does not
+   *  re-run plan() itself.
+   *
+   *  items  [{kind:'commitment'|'session', start,end, ...anything}, ...]
+   *         start/end are "HH:MM". An item missing a valid start/end (or with
+   *         end<=start) can't be placed on the timeline and is returned in
+   *         `untimed` instead, unchanged.
+   *  prefs  {wakingHoursStart/End, eveningRestStart/End} — same shape as
+   *         plan()'s prefs. Minutes outside waking hours, or inside the
+   *         (possibly midnight-wrapping) evening rest window, are 'rest';
+   *         everything else uncovered is 'free'.
+   *
+   *  Overlapping items: the earlier-starting one wins each shared minute —
+   *  this is a display concern (self-overlap in real data is rare and not
+   *  planner-produced), not a scheduling decision.
+   * ==========================================================================*/
+  const MINUTES_PER_DAY = 1440;
+
+  function minuteInWindow(m, start, end) {
+    if (start == null || end == null) return true; // unset -> no restriction, always "in"
+    return start <= end ? (m >= start && m < end) : (m >= start || m < end);
+  }
+
+  function mergeDay(date, items, prefs) {
+    const P = prefs || {};
+    const wakingStart = DoTime.isTime(P.wakingHoursStart) ? DoTime.toMinutes(P.wakingHoursStart) : 0;
+    const wakingEnd = DoTime.isTime(P.wakingHoursEnd) ? DoTime.toMinutes(P.wakingHoursEnd) : MINUTES_PER_DAY;
+    const restStart = DoTime.isTime(P.eveningRestStart) ? DoTime.toMinutes(P.eveningRestStart) : null;
+    const restEnd = DoTime.isTime(P.eveningRestEnd) ? DoTime.toMinutes(P.eveningRestEnd) : null;
+
+    const timed = [];
+    const untimed = [];
+    (items || []).forEach((it) => {
+      if (!it) return;
+      const s = DoTime.isTime(it.start) ? DoTime.toMinutes(it.start) : null;
+      const e = DoTime.isTime(it.end) ? DoTime.toMinutes(it.end) : null;
+      if (s != null && e != null && e > s) timed.push({ ...it, startMin: s, endMin: e });
+      else untimed.push(it);
+    });
+    timed.sort((a, b) => a.startMin - b.startMin);
+
+    const owner = new Array(MINUTES_PER_DAY).fill(-1);
+    timed.forEach((it, idx) => {
+      const s = Math.max(0, Math.min(MINUTES_PER_DAY, it.startMin));
+      const e = Math.max(0, Math.min(MINUTES_PER_DAY, it.endMin));
+      for (let m = s; m < e; m++) if (owner[m] === -1) owner[m] = idx;
+    });
+
+    const segments = [];
+    let cur = null;
+    for (let m = 0; m < MINUTES_PER_DAY; m++) {
+      const idx = owner[m];
+      const inRest = restStart != null && restEnd != null && minuteInWindow(m, restStart, restEnd);
+      const kind = idx !== -1
+        ? timed[idx].kind
+        : (!minuteInWindow(m, wakingStart, wakingEnd) || inRest) ? 'rest' : 'free';
+      const key = idx !== -1 ? `item:${idx}` : kind;
+      if (cur && cur.key === key) {
+        cur.endMin = m + 1;
+      } else {
+        if (cur) segments.push(cur);
+        cur = { key, kind, startMin: m, endMin: m + 1, item: idx !== -1 ? timed[idx] : null };
+      }
+    }
+    if (cur) segments.push(cur);
+
+    return {
+      date,
+      segments: segments.map((seg) => {
+        const out = {};
+        if (seg.item) {
+          const { startMin, endMin, ...rest } = seg.item;
+          Object.assign(out, rest);
+        }
+        out.kind = seg.kind;
+        out.start = DoTime.toHHMM(seg.startMin);
+        out.end = DoTime.toHHMM(seg.endMin);
+        return out;
+      }),
+      untimed,
+    };
+  }
+
+  const DoSchedule = { plan, mergeDay };
 
   global.DoSchedule = DoSchedule;
 

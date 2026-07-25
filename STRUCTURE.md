@@ -10,12 +10,13 @@ file shares one global scope. **Load order matters** — it's fixed in
 | `index.html` | HTML shell only. Links `styles.css` + the scripts in order. |
 | `styles.css` | All CSS (was the `<style>` block). |
 | `do-time.js` | **Time layer** — timezone-safe day keys, DST-safe date maths. All dates go through this. Loaded first. |
-| `do-schedule.js` | **Scheduling layer** — `DoSchedule.plan(blocks, tasks, readiness, prefs)`, a pure function with no DOM/network/AI/globals. All planner scheduling logic goes through this. |
+| `do-schedule.js` | **Scheduling layer** — `DoSchedule.plan(blocks, tasks, readiness, prefs)` and `DoSchedule.mergeDay(date, items, prefs)`, pure functions with no DOM/network/AI/globals. All planner scheduling logic, and the Today view's timeline merge, go through this. |
 | `do-store.js` | **Storage layer** — swappable adapters, schema versioning, backup export/import. |
 | `do-core.js` | **Mutation layer** — `Store.update()` (mutate → persist → re-render) plus shared UI helpers (`renderSelectGrid`/`getSelectedId`, `renderSwatches`). |
 | `app.config.js` | Constants + mutable state (`tasks`, `projects`, …). |
 | `app.helpers.js` | Utilities, `save`/`load`, FAB + calendar-dropdown toggles. |
 | `app.render.js` | **View layer** — every `render*` fn, `buildCard`, and `renderAll`. |
+| `app.today.js` | **Today view** — the default screen. Merges fixed commitments + project sessions into one vertical timeline via `DoSchedule.mergeDay()`, filling gaps as free space / rest. Also owns `switchView()` (today ⇄ planner). |
 | `app.panels.js` | Calendar-entry panel + task panel. |
 | `app.settings.js` | Settings panel — view/edit `userPrefs` (waking hours, protected evening rest, max sessions/day, low-readiness intensity cap, preferred training days), persisted via `do-store.js`. |
 | `app.projects.js` | Project panel, planner UI + preview/commit. Calls `DoSchedule.plan()` for the actual schedule algorithm, merging in `userPrefs` as part of the `prefs` argument. |

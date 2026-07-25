@@ -20,4 +20,5 @@ let panelRepCount=0;
 let pickedColor=PALETTE[0],pickedProjColor=PALETTE[1],pickedEvtColor=PALETTE[2];
 let pickedEmoji=PROJ_EMOJIS[0];
 let taskPanelProjectId=null,calEventType='event';
+let currentView='today'; // 'today' | 'planner' — see app.today.js switchView()
 
