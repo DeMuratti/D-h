@@ -131,81 +131,50 @@ $('plannerWeeksPlus').onclick=()=>{if(plannerWeeks<52){plannerWeeks++;$('planner
 $('plannerWeeksMinus').onclick=()=>{if(plannerWeeks>1){plannerWeeks--;$('plannerWeeksNum').textContent=plannerWeeks;}};
 
 // ── SCHEDULE ALGORITHM ────────────────────────────────────────────
+// The actual planning logic lives in do-schedule.js (DoSchedule.plan), a
+// pure function. This just gathers inputs from the DOM/app state, calls it,
+// and hands the result to the preview.
+function collectScheduleBlocks(){
+  // Busy periods the planner should avoid double-booking.
+  const blocks=[];
+  calEvents.forEach(ev=>{
+    if(ev.type==='event'&&ev.date){
+      blocks.push({date:ev.date,timeStart:ev.startTime||null,timeEnd:ev.endTime||null});
+    } else if(ev.type==='project'&&ev.startDate&&ev.endDate){
+      let d=ev.startDate;
+      while(DoTime.diffDays(d,ev.endDate)>=0){
+        blocks.push({date:d});
+        d=DoTime.addDays(d,1);
+      }
+    }
+  });
+  tasks.forEach(t=>{
+    if(!t.done&&t.scheduledDate) blocks.push({date:t.scheduledDate});
+  });
+  return blocks;
+}
+
 function buildSchedule(){
   const validTasks=poolTasks.filter(t=>t.name.trim());
   if(!validTasks.length){alert('Add at least one named task to the pool first.');return;}
   if(!plannerActiveDays.size){alert('Select at least one preferred day.');return;}
 
   const style=PROJ_STYLES.find(s=>s.id===pickedStyle)||PROJ_STYLES[8];
-  const restGap=style.restGap; // min rest days between high-intensity tasks (intensity>=4)
-  const activeDaysArr=[...plannerActiveDays].sort((a,b)=>a-b);
-
-  // Build a pool sorted by priority desc, then weight by priority for pick frequency
-  // Weight: priority 5→5 chances, 4→3, 3→2, 2→1, 1→0.5 (rounded)
-  const weightedPool=[];
-  validTasks.forEach(t=>{
-    const w=Math.max(1,Math.round([0,1,1,2,3,5][t.priority]||1));
-    for(let i=0;i<w;i++) weightedPool.push(t);
-  });
-
-  const schedule=[];
-  const startDate=new Date();startDate.setHours(0,0,0,0);
-  // Hard deadline cap — slots cannot go past it
   const deadlineStr=$('projDeadlineStep2')?.value||$('projDeadlineInput')?.value||null;
-  const deadlineCap=deadlineStr?new Date(deadlineStr+'T00:00:00'):null;
-  // Collect all preferred day-slots for the duration
-  const slots=[];
-  for(let w=0;w<plannerWeeks;w++){
-    for(const dow of activeDaysArr){
-      // Find next occurrence of this dow from start of this week
-      const weekStart=new Date(startDate);weekStart.setDate(weekStart.getDate()+w*7);
-      // Align to Monday of that week
-      const mondayOffset=(weekStart.getDay()+6)%7;
-      weekStart.setDate(weekStart.getDate()-mondayOffset);
-      const slotDate=new Date(weekStart);
-      slotDate.setDate(slotDate.getDate()+((dow+6)%7)); // convert dow (0=Sun) to Mon-based offset
-      if(slotDate>=startDate&&(!deadlineCap||slotDate<=deadlineCap)) slots.push(dateStr(slotDate));
+
+  const schedule=DoSchedule.plan(
+    collectScheduleBlocks(),
+    validTasks,
+    (readinessScore!=null)?{date:today(),score:readinessScore}:null,
+    {
+      startDate:today(),
+      deadline:deadlineStr||null,
+      activeDays:plannerActiveDays,
+      sessionsPerWeek:plannerSessions,
+      weeks:plannerWeeks,
+      restGap:style.restGap, // min rest days between high-intensity tasks (intensity>=4)
     }
-  }
-  // Dedupe and sort
-  const uniqueSlots=[...new Set(slots)].sort();
-  // Limit to sessions-per-week * weeks
-  const maxSlots=plannerSessions*plannerWeeks;
-  const chosenSlots=uniqueSlots.slice(0,maxSlots);
-
-  // Assign tasks respecting rest-gap rule
-  let lastHighIntensityDate=null;
-  let lastUsedTaskId=null;
-  const taskUsageCounts={};validTasks.forEach(t=>{taskUsageCounts[t.id]=0;});
-
-  chosenSlots.forEach(ds=>{
-    // Filter out tasks that violate rest-gap
-    let candidates=[...validTasks];
-    if(lastHighIntensityDate&&restGap>0){
-      const daysDiff=DoTime.diffDays(lastHighIntensityDate,ds);
-      if(daysDiff<=restGap){
-        // Exclude high-intensity tasks
-        candidates=candidates.filter(t=>t.intensity<4);
-        if(!candidates.length) candidates=validTasks.filter(t=>t.intensity<4);
-        if(!candidates.length) candidates=validTasks; // fallback
-      }
-    }
-    // Avoid repeating same task back-to-back
-    if(candidates.length>1) candidates=candidates.filter(t=>t.id!==lastUsedTaskId);
-
-    // Pick from weighted pool filtered to candidates
-    const pool=weightedPool.filter(t=>candidates.find(c=>c.id===t.id));
-    // Bias toward least-used
-    pool.sort((a,b)=>(taskUsageCounts[a.id]||0)-(taskUsageCounts[b.id]||0));
-    // Pick with some randomness: pick randomly from bottom third by usage
-    const pickPool=pool.slice(0,Math.max(1,Math.ceil(pool.length/2)));
-    const picked=pickPool[Math.floor(Math.random()*pickPool.length)];
-
-    schedule.push({date:ds,taskId:picked.id,taskName:picked.name,intensity:picked.intensity,priority:picked.priority});
-    taskUsageCounts[picked.id]=(taskUsageCounts[picked.id]||0)+1;
-    lastUsedTaskId=picked.id;
-    if(picked.intensity>=4) lastHighIntensityDate=ds;
-  });
+  );
 
   builtSchedule=schedule;
   showSchedPreview(schedule);

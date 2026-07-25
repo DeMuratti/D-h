@@ -39,13 +39,14 @@ permissions** on a locked-down machine:
 | `index.html` | Shell — links the stylesheet and scripts in load order |
 | `styles.css` | All styles |
 | `do-time.js` | Time layer: local-time day keys, DST-safe date maths (**all dates go through this**) |
+| `do-schedule.js` | Scheduling layer: `DoSchedule.plan(blocks, tasks, readiness, prefs)`, a pure function (no DOM/network/AI) |
 | `do-store.js` | Storage layer: swappable adapters, schema versioning, backup export/import |
 | `do-core.js` | Mutation layer: `Store.update()`, id-based selection grids, shared colour swatches |
 | `app.config.js` | Constants + app state |
 | `app.helpers.js` | Utilities, persistence, small toggles |
 | `app.render.js` | View layer — every `render*` function + `renderAll` |
 | `app.panels.js` | Task + calendar-entry panels |
-| `app.projects.js` | Project panel, planner, schedule algorithm |
+| `app.projects.js` | Project panel, planner UI + preview/commit — calls `DoSchedule.plan()` for the schedule algorithm |
 | `app.ai.js` | AI planner: chat, clarifying-question cards, plan parsing |
 | `app.wiring.js` | Overlay, panel renderers, recurring schedule, month nav |
 | `app.fitbit.js` | Fitbit OAuth + readiness scoring |

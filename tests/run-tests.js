@@ -42,6 +42,9 @@ t('startOfWeek returns that week\'s Monday', () => eq(DoTime.startOfWeek('2026-0
 t('toMinutes / toHHMM round-trip', () => eq(DoTime.toHHMM(DoTime.toMinutes('07:30')), '07:30'));
 t('isDayKey rejects junk', () => eq([DoTime.isDayKey('2026-07-05'), DoTime.isDayKey('nope')], [true, false]));
 
+/* ── do-schedule.js ──────────────────────────────────────────────── */
+require(path.join(__dirname, 'schedule.test.js'))(t, eq, ok, section);
+
 /* ── do-store.js ─────────────────────────────────────────────────── */
 section('do-store.js');
 const { DoStore, MemoryAdapter } = require(path.join(__dirname, '..', 'do-store.js'));

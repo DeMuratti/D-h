@@ -10,21 +10,23 @@ file shares one global scope. **Load order matters** — it's fixed in
 | `index.html` | HTML shell only. Links `styles.css` + the scripts in order. |
 | `styles.css` | All CSS (was the `<style>` block). |
 | `do-time.js` | **Time layer** — timezone-safe day keys, DST-safe date maths. All dates go through this. Loaded first. |
+| `do-schedule.js` | **Scheduling layer** — `DoSchedule.plan(blocks, tasks, readiness, prefs)`, a pure function with no DOM/network/AI/globals. All planner scheduling logic goes through this. |
 | `do-store.js` | **Storage layer** — swappable adapters, schema versioning, backup export/import. |
 | `do-core.js` | **Mutation layer** — `Store.update()` (mutate → persist → re-render) plus shared UI helpers (`renderSelectGrid`/`getSelectedId`, `renderSwatches`). |
 | `app.config.js` | Constants + mutable state (`tasks`, `projects`, …). |
 | `app.helpers.js` | Utilities, `save`/`load`, FAB + calendar-dropdown toggles. |
 | `app.render.js` | **View layer** — every `render*` fn, `buildCard`, and `renderAll`. |
 | `app.panels.js` | Calendar-entry panel + task panel. |
-| `app.projects.js` | Project panel, planner, schedule algorithm + preview. |
+| `app.projects.js` | Project panel, planner UI + preview/commit. Calls `DoSchedule.plan()` for the actual schedule algorithm. |
 | `app.ai.js` | AI planner chat + plan parsing. |
 | `app.wiring.js` | Overlay, panel-specific renderers, recurring schedule, month nav. |
 | `app.fitbit.js` | Fitbit OAuth, data fetch, readiness scoring. |
 | `app.init.js` | Service worker + boot. **Must stay last.** |
 | `sw.js` | Offline cache. **Bump `CACHE_VERSION` whenever any shell file changes**, or browsers keep serving the old copy. |
 | `manifest.json` | PWA metadata (name, icons, theme). |
-| `tests/run-tests.js` | Test suite — time + storage units, plus end-to-end app tests driven through the DOM. |
-| `tests/harness.js` | Boots the real app in jsdom for those end-to-end tests. |
+| `tests/run-tests.js` | Test suite entry point — time + storage units, `tests/schedule.test.js`, plus end-to-end app tests driven through the DOM. Run with `npm test`. |
+| `tests/schedule.test.js` | Unit tests for `DoSchedule.plan()` — rest gaps, overlap avoidance, deadline pressure, DST boundaries. Registered into `run-tests.js`, not run standalone. |
+| `tests/harness.js` | Boots the real app in jsdom for the end-to-end tests. |
 | `package.json` | Dev-only. Provides `npm test`; the app itself still has no build step. |
 
 ## History
