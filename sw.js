@@ -1,5 +1,5 @@
 /* Minimal offline cache for Dō. Bump CACHE_VERSION whenever files change. */
-const CACHE_VERSION = 'do-v6';
+const CACHE_VERSION = 'do-v7';
 const SHELL = [
   './', './index.html', './styles.css',
   './do-time.js', './do-schedule.js', './do-store.js', './do-core.js',

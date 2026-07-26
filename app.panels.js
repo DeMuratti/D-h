@@ -86,7 +86,7 @@ function openTaskPanel(id=null,forProjId=null){
   $('taskTimeEnd').value=task?.timeEnd||'';
   $('taskReadinessMin').value=task?.readinessMin||0;
   updateReadinessSlider();
-  panelRepCount=task?.reps?.length||0;
+  panelRepCount=Math.max(1,task?.reps?.length||1);   // reps minimum is 1 — new tasks start at 1, never 0
   resetRecurUI();
   renderPanelCats(task?.catId||null);renderPanelProjects(task?.projectId||forProjId||null);
   renderColorPicker();updateRepPreview();

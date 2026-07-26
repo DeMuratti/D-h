@@ -124,21 +124,12 @@
     <div class="tasks-col">
       <div class="category-bar" id="categoryBar"></div>
 
-      <div class="tasks-section" id="dayTasksSection">
-        <div class="section-label" id="dayTasksLabel">Today's Tasks</div>
-        <div class="task-list" id="dayTaskList"></div>
-        <div class="empty" id="dayTasksEmpty" style="display:none">
+      <div class="tasks-section todos-section" id="todosSection">
+        <div class="section-label todos-label">📝 To-dos</div>
+        <div class="task-list" id="todoList"></div>
+        <div class="empty" id="todosEmpty" style="display:none">
           <div class="empty-icon">✦</div>
-          <p>Nothing scheduled for this day.</p>
-        </div>
-      </div>
-
-      <div class="tasks-section" id="allTasksSection" style="margin-top:20px">
-        <div class="section-label">All tasks</div>
-        <div class="task-list" id="allTaskList"></div>
-        <div class="empty" id="allTasksEmpty" style="display:none">
-          <div class="empty-icon">✦</div>
-          <p>No tasks yet — add one with +</p>
+          <p>No to-dos — add one with +</p>
         </div>
       </div>
 
@@ -274,7 +265,7 @@
           <span style="font-size:13px;color:var(--text-muted);font-weight:300">How many?</span>
           <div class="rep-count-ctrl">
             <button class="rep-btn" id="repMinus">−</button>
-            <span class="rep-num" id="repNum">0</span>
+            <span class="rep-num" id="repNum">1</span>
             <button class="rep-btn" id="repPlus">+</button>
           </div>
         </div>

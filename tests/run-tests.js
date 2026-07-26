@@ -309,6 +309,87 @@ t('adding a category persists it', () => {
   eq(out.stored, 4, 'new category not persisted');
 });
 
+/* ── to-dos slot vs. timeline ────────────────────────────────────── */
+section('to-dos slot vs. timeline');
+
+t('an untimed to-do shows only in the To-dos slot, not the timeline, and only once', () => {
+  const { out } = run(`
+    const ds = today();
+    tasks.push({id:'t1',name:'Untimed to-do',done:false,reps:[],scheduledDate:ds,projectId:null});
+    selectedDate = ds;
+    renderDayPanel(ds);
+    renderMainTasks();
+    __out.inTodos = !!document.querySelector('#todoList [data-check="t1"]');
+    __out.onTimeline = !!document.querySelector('#dayPanelBody [data-cc="t1"]');
+    __out.totalInDoc = document.querySelectorAll('[data-check="t1"]').length;
+  `);
+  eq(out.inTodos, true, 'untimed to-do should appear in the To-dos slot');
+  eq(out.onTimeline, false, 'untimed to-do should not appear on the timeline');
+  eq(out.totalInDoc, 1, 'untimed to-do should not be duplicated anywhere');
+});
+
+t('a timed to-do shows in both the To-dos slot and the timeline', () => {
+  const { out } = run(`
+    const ds = today();
+    tasks.push({id:'t2',name:'Timed to-do',done:false,reps:[],scheduledDate:ds,timeStart:'09:00',projectId:null});
+    selectedDate = ds;
+    renderDayPanel(ds);
+    renderMainTasks();
+    __out.inTodos = !!document.querySelector('#todoList [data-check="t2"]');
+    __out.onTimeline = !!document.querySelector('#dayPanelBody [data-cc="t2"]');
+  `);
+  eq(out.inTodos, true, 'timed to-do should appear in the To-dos slot');
+  eq(out.onTimeline, true, 'timed to-do should appear on the timeline');
+});
+
+t('an overdue to-do (past scheduledDate) appears in the To-dos slot', () => {
+  const { out } = run(`
+    const ds = DoTime.addDays(today(), -3);
+    tasks.push({id:'t3',name:'Overdue to-do',done:false,reps:[],scheduledDate:ds,projectId:null});
+    renderMainTasks();
+    __out.inTodos = !!document.querySelector('#todoList [data-check="t3"]');
+  `);
+  eq(out.inTodos, true, 'overdue to-do should appear in the To-dos slot');
+});
+
+/* ── rep counter minimum ─────────────────────────────────────────── */
+section('rep counter minimum');
+
+t('a new task starts the rep counter at 1, not 0', () => {
+  const { out } = run(`
+    openTaskPanel();
+    __out.panelRepCount = panelRepCount;
+    __out.repNumText = $('repNum').textContent;
+  `);
+  eq(out.panelRepCount, 1);
+  eq(out.repNumText, '1');
+});
+
+t('the rep counter cannot go below 1', () => {
+  const { out } = run(`
+    openTaskPanel();
+    $('repMinus').dispatchEvent(new window.Event('click',{bubbles:true}));
+    $('repMinus').dispatchEvent(new window.Event('click',{bubbles:true}));
+    __out.panelRepCount = panelRepCount;
+    __out.repNumText = $('repNum').textContent;
+  `);
+  eq(out.panelRepCount, 1, 'rep counter dropped below 1');
+  eq(out.repNumText, '1');
+});
+
+t('saving a new task creates exactly 1 rep by default, with no progress row rendered', () => {
+  const { out } = run(`
+    openTaskPanel();
+    $('taskName').value = 'One rep task';
+    saveTask();
+    __out.repsLength = tasks[0].reps.length;
+    const card = document.querySelector('#todoList .task-card');
+    __out.hasProgressRow = !!card.querySelector('.progress-row');
+  `);
+  eq(out.repsLength, 1, 'new task should default to exactly 1 rep');
+  eq(out.hasProgressRow, false, 'single-rep task should not show a progress row');
+});
+
 /* ── manual project → schedule ───────────────────────────────────── */
 section('manual project → schedule');
 

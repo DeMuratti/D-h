@@ -125,8 +125,12 @@ function renderDayPanel(ds){
     body.appendChild(el);
   });
 
-  // Scheduled tasks
-  const schTasks=tasks.filter(t=>t.scheduledDate===ds).sort((a,b)=>(a.timeStart||'99:99').localeCompare(b.timeStart||'99:99'));
+  // Scheduled tasks — timeline shows only tasks with a set time slot for this
+  // day, sorted by start time. A scheduled task with no timeStart lives only
+  // in the To-dos slot (see renderMainTasks), not here.
+  // To also put untimed-but-scheduled tasks on the timeline, drop the
+  // `&&t.timeStart` condition below (the sort already falls back safely).
+  const schTasks=tasks.filter(t=>t.scheduledDate===ds&&t.timeStart).sort((a,b)=>(a.timeStart||'99:99').localeCompare(b.timeStart||'99:99'));
   if(schTasks.length){
     const lbl=document.createElement('div');
     lbl.style.cssText='font-size:10px;font-weight:500;letter-spacing:0.1em;text-transform:uppercase;color:var(--text-muted);display:flex;align-items:center;gap:7px;margin-top:2px;';
@@ -150,32 +154,32 @@ function delCalEv(id){Store.update(()=>{calEvents=calEvents.filter(e=>e.id!==id)
 
 // ── MAIN TASKS RENDER ────────────────────────────────────────────
 function renderMainTasks(){
-  const sd=selectedDate||today();
-  const dayList=$('dayTaskList'),allList=$('allTaskList'),doneList=$('doneList');
-  dayList.innerHTML='';allList.innerHTML='';doneList.innerHTML='';
+  const todoList=$('todoList'),doneList=$('doneList');
+  todoList.innerHTML='';doneList.innerHTML='';
 
-  // Day's scheduled tasks (shown in left column section)
-  const dayTasks=tasks.filter(t=>t.scheduledDate===sd&&!t.projectId).filter(t=>filterCat==='all'||t.catId===filterCat);
-  $('dayTasksLabel').textContent=sd===today()?`Today's Tasks`:`${fmtDate(sd)} Tasks`;
-  const activeDayTasks=dayTasks.filter(t=>!t.done);
-  $('dayTasksEmpty').style.display=activeDayTasks.length===0?'':'none';
-  activeDayTasks.forEach(t=>dayList.appendChild(buildCard(t)));
-
-  // All unscheduled + past-due tasks (no project, visible today)
+  // To-dos: no-project tasks scheduled for today, unscheduled, or overdue.
+  // Each task appears in exactly one of todoList/doneList — no duplication
+  // between a "today" section and an "all tasks" section.
   const td=today();
-  const allFiltered=tasks
+  const todosFiltered=tasks
     .filter(t=>!t.projectId)
     .filter(t=>!t.scheduledDate||t.scheduledDate<=td)
     .filter(t=>filterCat==='all'||t.catId===filterCat);
-  const active=allFiltered.filter(t=>!t.done);
-  const done=allFiltered.filter(t=>t.done);
-  $('allTasksEmpty').style.display=active.length===0?'':'none';
-  active.forEach(t=>allList.appendChild(buildCard(t)));
+  const active=todosFiltered.filter(t=>!t.done);
+  const done=todosFiltered.filter(t=>t.done);
+  $('todosEmpty').style.display=active.length===0?'':'none';
+  active.forEach(t=>todoList.appendChild(buildCard(t)));
   if(done.length){$('doneSection').style.display='';done.forEach(t=>doneList.appendChild(buildCard(t)));}
   else $('doneSection').style.display='none';
 }
 
 // ── TASK CARD ────────────────────────────────────────────────────
+// Reps minimum is 1, so every task now has rt>=1. A 1-rep task's progress
+// row would always read "0/1" or "1/1" — pure noise, since the check button
+// already carries that same one bit of state. Only show the progress row
+// once there's an actual sequence to track (rt>1). The day-panel task items
+// (renderDayPanel's .cal-task-item) never showed a progress row either way,
+// so this keeps the two views consistent.
 function buildCard(task,compact=false){
   const card=document.createElement('div');
   card.className='task-card'+(task.done?' done':'');
@@ -191,7 +195,7 @@ function buildCard(task,compact=false){
       ${task.desc&&!compact?`<div class="task-desc">${esc(task.desc)}</div>`:''}
       ${(task.timeStart||task.scheduledDate)&&!compact?`<div class="task-sched-tag">${task.scheduledDate?`📅 ${fmtDate(task.scheduledDate)}`:''}${task.timeStart?` · ${fmtTime(task.timeStart)}${task.timeEnd?` – ${fmtTime(task.timeEnd)}`:''}`:''}${task.recurring?` · 🔁`:''}</div>`:''}
       ${!compact?getReadinessFlagHTML(task):''}
-      ${rt>0?`<div class="progress-row"><button class="prog-adj-btn" data-plus="${task.id}">+</button><div class="progress-track"><div class="progress-fill" style="width:${Math.round(rd/rt*100)}%"></div></div><span class="progress-label">${rd}/${rt}</span><button class="prog-adj-btn" data-minus="${task.id}">−</button></div>`:''}
+      ${rt>1?`<div class="progress-row"><button class="prog-adj-btn" data-plus="${task.id}">+</button><div class="progress-track"><div class="progress-fill" style="width:${Math.round(rd/rt*100)}%"></div></div><span class="progress-label">${rd}/${rt}</span><button class="prog-adj-btn" data-minus="${task.id}">−</button></div>`:''}
     </div>
     <button class="task-edit-btn" data-edit="${task.id}">✎</button>
   </div>`;

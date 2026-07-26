@@ -25,7 +25,7 @@ function renderProjColorPicker(){renderSwatches($('projColorPicker'),PALETTE,pic
 
 function updateRepPreview(){$('repNum').textContent=panelRepCount;$('repDotsPreview').innerHTML=Array.from({length:panelRepCount},()=>`<div class="rep-dot-preview"></div>`).join('');}
 $('repPlus').onclick=()=>{if(panelRepCount<20){panelRepCount++;updateRepPreview();}};
-$('repMinus').onclick=()=>{if(panelRepCount>0){panelRepCount--;updateRepPreview();}};
+$('repMinus').onclick=()=>{if(panelRepCount>1){panelRepCount--;updateRepPreview();}};
 $('addCatBtn').onclick=()=>{const name=$('newCatName').value.trim();if(!name)return;const nc={id:uid(),name,color:pickedColor};Store.update(()=>{categories.push(nc);});$('newCatName').value='';renderPanelCats(nc.id);};
 $('newCatName').addEventListener('keydown',e=>{if(e.key==='Enter')$('addCatBtn').click();});
 

@@ -110,6 +110,9 @@ body::before{content:'';position:fixed;inset:0;background-image:url("data:image/
 .section-label::after{content:'';flex:1;height:1px;background:var(--border);}
 .task-list{display:flex;flex-direction:column;gap:9px;}
 .tasks-section{margin-bottom:10px;}
+.todos-section{background:var(--accent2-light);border:1.5px solid var(--accent2);border-radius:16px;padding:14px 14px 4px;}
+.todos-label{color:var(--accent2);}
+.todos-label::after{background:var(--accent2);opacity:0.35;}
 
 /* ── TASK CARD ── */
 .task-card{background:var(--surface);border:1.5px solid var(--border);border-radius:15px;padding:14px 16px;transition:all 0.2s;animation:slideIn 0.3s ease;}
